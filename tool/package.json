@@ -1,0 +1,7 @@
+{
+  "name": "kharcha-paani-flutter-browser-tests",
+  "private": true,
+  "type": "module",
+  "scripts": {"test": "node --test browser.test.mjs"},
+  "devDependencies": {"playwright-core": "1.65.2"}
+}

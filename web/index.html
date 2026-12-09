@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <base href="$FLUTTER_BASE_HREF">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="description" content="Kharcha Paani administrative audit portal">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#0f172a">
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <title>Kharcha Paani — Admin Portal</title>
+  <style>
+    #portal-startup {
+      position: fixed;
+      inset: 0;
+      z-index: 1;
+      display: grid;
+      place-items: center;
+      padding: 24px;
+      background: #f8fafc;
+      color: #0f172a;
+      font: 16px system-ui, sans-serif;
+      text-align: center;
+    }
+    #portal-startup h1 { margin: 12px 0 8px; font-size: 24px; }
+    #startup-message { margin: 0; color: #475569; }
+    #startup-reload {
+      margin-top: 16px;
+      padding: 8px 14px;
+      border: 1px solid #047857;
+      border-radius: 8px;
+      background: #047857;
+      color: white;
+      font: inherit;
+      cursor: pointer;
+    }
+    @media (prefers-color-scheme: dark) {
+      #portal-startup { background: #090d16; color: #f8fafc; }
+      #startup-message { color: #cbd5e1; }
+    }
+  </style>
+</head>
+<body>
+  <main id="portal-startup">
+    <div>
+      <img src="favicon.svg" alt="" width="48" height="48">
+      <h1>Kharcha Paani</h1>
+      <p id="startup-message" role="status">Loading the admin portal…</p>
+      <button id="startup-reload" type="button" hidden>Reload preview</button>
+      <noscript><p>Enable JavaScript to open the admin portal.</p></noscript>
+    </div>
+  </main>
+  <script>
+    const startup = document.getElementById('portal-startup');
+    const startupMessage = document.getElementById('startup-message');
+    const reload = document.getElementById('startup-reload');
+    const showStartupMessage = (message) => {
+      if (!startup.isConnected) return;
+      startupMessage.textContent = message;
+      reload.hidden = false;
+    };
+    const slowLoad = window.setTimeout(() => {
+      showStartupMessage('The preview is taking longer to load. You can wait or reload.');
+    }, 15000);
+    reload.addEventListener('click', () => window.location.reload());
+    window.addEventListener('flutter-first-frame', () => {
+      window.clearTimeout(slowLoad);
+      startup.remove();
+    }, { once: true });
+    window.addEventListener('portal-startup-error', () => {
+      window.clearTimeout(slowLoad);
+      showStartupMessage('The preview could not load. Check your connection and reload.');
+    }, { once: true });
+  </script>
+  <script src="flutter_bootstrap.js" async
+    onerror="window.dispatchEvent(new Event('portal-startup-error'))"></script>
+</body>
+</html>
