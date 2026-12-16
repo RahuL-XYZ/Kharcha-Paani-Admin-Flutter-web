@@ -9,6 +9,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../app/theme.dart';
 import '../../core/formatting.dart';
+import '../../core/shimmer.dart';
 import '../../core/widgets.dart';
 import '../../shared/admin_repository.dart';
 import '../../shared/models.dart';
@@ -20,6 +21,7 @@ class DashboardPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) => QueryView(
     value: ref.watch(dashboardProvider),
     loading: 'Loading dashboard…',
+    loadingBuilder: (_) => const DashboardShimmer(),
     errorTitle: 'Could Not Load Dashboard',
     retry: () => ref.invalidate(dashboardProvider),
     builder: (data) => Column(

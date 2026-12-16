@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import '../core/shimmer.dart';
 import '../core/widgets.dart';
 import 'admin_repository.dart';
 
@@ -131,6 +132,10 @@ class _AuditListState<T> extends ConsumerState<AuditList<T>> {
         QueryView(
           value: result,
           loading: 'Loading records…',
+          loadingBuilder: (_) => TableShimmer(
+            columns: widget.columns.length,
+            label: 'Loading records…',
+          ),
           errorTitle: widget.errorTitle,
           retry: () => ref.invalidate(provider),
           builder: (page) {

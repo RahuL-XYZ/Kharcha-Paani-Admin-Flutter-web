@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kharcha_paani_admin_flutter/app/app.dart';
 import 'package:kharcha_paani_admin_flutter/app/router.dart';
+import 'package:kharcha_paani_admin_flutter/core/shimmer.dart';
 import 'package:kharcha_paani_admin_flutter/features/auth/auth.dart';
 import 'package:kharcha_paani_admin_flutter/shared/admin_repository.dart';
 import 'package:kharcha_paani_admin_flutter/shared/models.dart';
@@ -169,7 +170,7 @@ void main() {
     await tester.pump();
 
     expect(auth.signInAttempts, 1);
-    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(find.byType(Shimmer), findsOneWidget);
     final loadingButton = find.ancestor(
       of: find.text('Signing in…'),
       matching: find.byWidgetPredicate((widget) => widget is FilledButton),

@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import 'portal_errors.dart';
+import 'shimmer.dart';
 
 class Panel extends StatelessWidget {
   const Panel({
@@ -142,10 +143,7 @@ class StatusMessage extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             if (loading)
-              const SizedBox.square(
-                dimension: 28,
-                child: CircularProgressIndicator(strokeWidth: 2.5),
-              )
+              const Shimmer(child: ShimmerBox(width: 38, height: 38, radius: 12))
             else
               IconTile(child: Icon(icon)),
             const SizedBox(height: 12),
@@ -178,6 +176,7 @@ class QueryView<T> extends StatelessWidget {
     required this.errorTitle,
     required this.retry,
     required this.builder,
+    this.loadingBuilder,
   });
 
   final AsyncValue<T> value;
@@ -185,12 +184,15 @@ class QueryView<T> extends StatelessWidget {
   final String errorTitle;
   final VoidCallback retry;
   final Widget Function(T data) builder;
+  final WidgetBuilder? loadingBuilder;
 
   @override
   Widget build(BuildContext context) => value.when(
     skipLoadingOnRefresh: false,
     data: builder,
-    loading: () => Panel(child: StatusMessage(title: loading, loading: true)),
+    loading: () =>
+        loadingBuilder?.call(context) ??
+        Panel(child: StatusShimmer(title: loading)),
     error: (error, _) => Panel(
       child: StatusMessage(
         title: errorTitle,
