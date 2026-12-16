@@ -9,6 +9,7 @@ import 'app/app.dart';
 import 'app/theme.dart';
 import 'core/firebase_config.dart';
 import 'core/portal_errors.dart';
+import 'core/shimmer.dart';
 import 'core/widgets.dart';
 import 'features/auth/auth.dart';
 import 'features/auth/auth_pages.dart';
@@ -58,10 +59,7 @@ class _Bootstrap extends StatelessWidget {
                           fallback: 'Check the Firebase web configuration and reload.',
                         ),
                 )
-              : const StatusMessage(
-                  title: 'Starting Kharcha Paani…',
-                  loading: true,
-                ),
+              : const StatusShimmer(title: 'Starting Kharcha Paani…'),
         ),
       );
     },

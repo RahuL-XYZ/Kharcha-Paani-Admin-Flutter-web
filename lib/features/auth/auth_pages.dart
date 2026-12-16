@@ -5,6 +5,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../app/theme.dart';
 import '../../core/portal_errors.dart';
+import '../../core/shimmer.dart';
 import '../../core/widgets.dart';
 import 'auth.dart';
 import 'login_validators.dart';
@@ -182,10 +183,11 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                                     ? _submit
                                     : null,
                                 icon: _busy
-                                    ? const SizedBox.square(
-                                        dimension: 16,
-                                        child: CircularProgressIndicator(
-                                          strokeWidth: 2,
+                                    ? const Shimmer(
+                                        child: ShimmerBox(
+                                          width: 16,
+                                          height: 16,
+                                          radius: 4,
                                         ),
                                       )
                                     : const Icon(LucideIcons.logIn, size: 17),
@@ -299,9 +301,8 @@ class SessionPage extends ConsumerWidget {
                 ],
               ),
             )
-          : const StatusMessage(
+          : const StatusShimmer(
               title: 'Verifying administrative credentials…',
-              loading: true,
             ),
     );
   }

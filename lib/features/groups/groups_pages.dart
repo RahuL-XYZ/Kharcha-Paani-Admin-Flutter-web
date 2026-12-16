@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../core/formatting.dart';
+import '../../core/shimmer.dart';
 import '../../core/widgets.dart';
 import '../../shared/admin_repository.dart';
 import '../../shared/audit_list.dart';
@@ -65,6 +66,8 @@ class GroupDetailsPage extends ConsumerWidget {
     return QueryView(
       value: ref.watch(provider),
       loading: 'Loading household details…',
+      loadingBuilder: (_) =>
+          const DetailShimmer(label: 'Loading household details…'),
       errorTitle: 'Failed to Load Household',
       retry: () => ref.invalidate(provider),
       builder: (details) => details == null
