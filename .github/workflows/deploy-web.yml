@@ -1,0 +1,94 @@
+name: Deploy Flutter Web
+
+on:
+  workflow_call:
+    inputs:
+      target:
+        type: string
+        required: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    environment:
+      name: ${{ inputs.target }}
+      url: https://${{ vars.FIREBASE_DEPLOY_PROJECT_ID }}.web.app
+    concurrency:
+      group: firebase-hosting-${{ inputs.target }}
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      FIREBASE_DEPLOY_PROJECT_ID: ${{ vars.FIREBASE_DEPLOY_PROJECT_ID }}
+      PORTAL_DEPLOY_ENV: ${{ inputs.target }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.1'
+          channel: stable
+          cache: true
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: tool/package-lock.json
+      - name: Validate Firebase app and Hosting project settings
+        env:
+          VITE_FIREBASE_API_KEY: ${{ vars.VITE_FIREBASE_API_KEY }}
+          VITE_FIREBASE_APP_ID: ${{ vars.VITE_FIREBASE_APP_ID }}
+          VITE_FIREBASE_AUTH_DOMAIN: ${{ vars.VITE_FIREBASE_AUTH_DOMAIN }}
+          VITE_FIREBASE_MESSAGING_SENDER_ID: ${{ vars.VITE_FIREBASE_MESSAGING_SENDER_ID }}
+          VITE_FIREBASE_PROJECT_ID: ${{ vars.VITE_FIREBASE_PROJECT_ID }}
+          VITE_FIREBASE_STORAGE_BUCKET: ${{ vars.VITE_FIREBASE_STORAGE_BUCKET }}
+        run: node tool/release-config.mjs "$RUNNER_TEMP/firebase-web.json"
+      - name: Check staging smoke test credentials
+        if: inputs.target == 'staging'
+        env:
+          STAGING_SMOKE_EMAIL: ${{ secrets.STAGING_SMOKE_EMAIL }}
+          STAGING_SMOKE_PASSWORD: ${{ secrets.STAGING_SMOKE_PASSWORD }}
+        run: |
+          if [[ -z "$STAGING_SMOKE_EMAIL" || -z "$STAGING_SMOKE_PASSWORD" ]]; then
+            echo 'Configure the staging smoke test account secrets.' >&2
+            exit 1
+          fi
+      - run: flutter pub get --enforce-lockfile
+      - name: Build web release
+        run: >-
+          flutter build web --no-pub --release --web-content-hash
+          --dart-define-from-file="$RUNNER_TEMP/firebase-web.json"
+      - name: Upload release bundle
+        uses: actions/upload-artifact@v6
+        with:
+          name: web-${{ inputs.target }}-${{ github.ref_name }}-${{ github.sha }}-${{ github.run_attempt }}
+          path: build/web/
+          if-no-files-found: error
+      - run: npm ci --prefix tool
+      - run: npx --prefix tool playwright-core install --with-deps chromium
+      - name: Check that staging is deploying the latest main commit
+        if: inputs.target == 'staging'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          latest=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha')
+          if [[ "$latest" != "$(git rev-parse HEAD)" ]]; then
+            echo 'A newer commit is already on main. Its workflow will deploy staging.' >&2
+            exit 1
+          fi
+      - name: Authenticate to Google Cloud
+        uses: google-github-actions/auth@v3
+        with:
+          project_id: ${{ vars.FIREBASE_DEPLOY_PROJECT_ID }}
+          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.GCP_DEPLOY_SERVICE_ACCOUNT }}
+      - name: Deploy Firebase Hosting
+        run: >-
+          npx --yes firebase-tools@15.28.2 deploy --only hosting --non-interactive
+          --project "$FIREBASE_DEPLOY_PROJECT_ID" --message "$(git rev-parse HEAD)"
+      - name: Smoke test the hosted release
+        env:
+          STAGING_SMOKE_EMAIL: ${{ secrets.STAGING_SMOKE_EMAIL }}
+          STAGING_SMOKE_PASSWORD: ${{ secrets.STAGING_SMOKE_PASSWORD }}
+        run: node --test tool/hosting-smoke.mjs

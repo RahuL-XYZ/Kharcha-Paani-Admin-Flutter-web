@@ -7,6 +7,7 @@ import { extname, resolve, sep } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright-core';
+import { signInButton, submitCredentials } from './portal-browser.mjs';
 
 const project = 'demo-kharcha-paani';
 const authHost = '127.0.0.1:9099';
@@ -147,19 +148,16 @@ function label(page, pattern) {
   return page.getByText(pattern, { exact: typeof pattern === 'string' }).first();
 }
 
-async function signIn(page, email) {
-  // Use the same Firebase SDK instance as FlutterFire. Widget tests cover form
-  // input and submission; this exercises the real browser session lifecycle.
-  await page.evaluate(async ({ email, password, project, authHost }) => {
-    const sdk = window.firebase_auth;
-    const auth = sdk.getAuth();
+async function verifyAuthEmulator(page) {
+  const config = await page.evaluate(() => {
+    const auth = window.firebase_auth.getAuth();
     const emulator = auth.emulatorConfig;
-    if (auth.app.options.projectId !== project || !emulator ||
-        `${emulator.host}:${emulator.port}` !== authHost) {
-      throw new Error('Expected the loopback Firebase Auth emulator');
-    }
-    await sdk.signInWithEmailAndPassword(auth, email, password);
-  }, { email, password, project, authHost });
+    return {
+      project: auth.app.options.projectId,
+      host: emulator && `${emulator.host}:${emulator.port}`,
+    };
+  });
+  assert.deepEqual(config, { project, host: authHost });
 }
 
 test('Flutter browser routes, authentication, pagination and Firestore rules', { timeout: 180_000 }, async (t) => {
@@ -180,10 +178,13 @@ test('Flutter browser routes, authentication, pagination and Firestore rules', {
   try {
     await page.goto(`${url}/expenses/shared-id?householdId=green-flat`);
     await label(page, /Sign In as Admin/i).waitFor();
-    await page.getByRole('button', { name: 'Sign In as Admin' }).click({ force: true });
+    await verifyAuthEmulator(page);
+    await signInButton(page).click({ force: true });
     await label(page, /Please enter a valid email address/).waitFor();
     assert.equal(new URL(page.url()).searchParams.get('next'), '/expenses/shared-id?householdId=green-flat');
-    await signIn(page, accounts.admin.email);
+    await submitCredentials(page, accounts.admin.email, `${password}-incorrect`);
+    await label(page, 'Invalid email or password.').waitFor();
+    await submitCredentials(page, accounts.admin.email, password);
     await label(page, /Market Run/).waitFor();
     assert.match(page.url(), /\/expenses\/shared-id\?householdId=green-flat$/);
     await label(page, /Notes/).waitFor();
@@ -242,7 +243,7 @@ test('Flutter browser routes, authentication, pagination and Firestore rules', {
     await label(page, 'Open navigation menu').click({ force: true });
     await page.getByRole('button', { name: 'Sign Out' }).click({ force: true });
     await label(page, /Sign In as Admin/).waitFor();
-    await signIn(page, accounts.member.email);
+    await submitCredentials(page, accounts.member.email, password);
     await page.waitForURL(/\/unauthorized\?/, { waitUntil: 'commit' });
     await page.getByRole('button', { name: 'Sign Out' }).waitFor();
     assert.match(await page.locator('body').ariaSnapshot(), /Administrator Access Required/);

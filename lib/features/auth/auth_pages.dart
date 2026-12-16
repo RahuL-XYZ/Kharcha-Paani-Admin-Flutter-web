@@ -7,6 +7,7 @@ import '../../app/theme.dart';
 import '../../core/portal_errors.dart';
 import '../../core/widgets.dart';
 import 'auth.dart';
+import 'login_validators.dart';
 
 class ThemeButton extends ConsumerWidget {
   const ThemeButton({super.key});
@@ -138,11 +139,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                                   hintText: 'admin@kharchapaani.com',
                                   prefixIcon: Icon(LucideIcons.mail, size: 17),
                                 ),
-                                validator: (value) =>
-                                    RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$')
-                                        .hasMatch(value?.trim() ?? '')
-                                    ? null
-                                    : 'Please enter a valid email address',
+                                validator: validateLoginEmail,
                               ),
                               const SizedBox(height: 18),
                               TextFormField(
@@ -177,9 +174,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                                     ),
                                   ),
                                 ),
-                                validator: (value) => (value?.length ?? 0) < 6
-                                    ? 'Password must be at least 6 characters'
-                                    : null,
+                                validator: validateLoginPassword,
                               ),
                               const SizedBox(height: 24),
                               FilledButton.icon(

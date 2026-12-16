@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kharcha_paani_admin_flutter/app/app.dart';
@@ -14,6 +15,8 @@ class _FakeAuth extends AuthGateway {
 
   final changes = StreamController<AdminSession?>.broadcast();
   AdminSession? user;
+  Completer<void>? pendingSignIn;
+  int signInAttempts = 0;
 
   @override
   bool get configured => true;
@@ -26,6 +29,9 @@ class _FakeAuth extends AuthGateway {
 
   @override
   Future<void> signIn(String email, String password) async {
+    signInAttempts++;
+    final pending = pendingSignIn;
+    if (pending != null) await pending.future;
     user = AdminSession(
       uid: email,
       email: email,
@@ -62,6 +68,7 @@ Future<void> _mount(
   WidgetTester tester,
   _FakeAuth auth, {
   int width = 1200,
+  RecordPage<Household> Function()? loadHouseholds,
 }) async {
   tester.view.devicePixelRatio = 1;
   tester.view.physicalSize = Size(width.toDouble(), 900);
@@ -98,7 +105,8 @@ Future<void> _mount(
                 ),
         ),
         householdsProvider.overrideWith(
-          (ref, _) => throw StateError('test error'),
+          (ref, _) =>
+              loadHouseholds?.call() ?? (rows: <Household>[], next: null),
         ),
         userDetailsProvider.overrideWith(
           (ref, id) => (
@@ -146,10 +154,55 @@ void main() {
     },
   );
 
+  testWidgets('blocks duplicate sign-in while loading and allows a retry', (
+    tester,
+  ) async {
+    final pending = Completer<void>();
+    final auth = _FakeAuth()..pendingSignIn = pending;
+    await _mount(tester, auth);
+    final fields = find.byType(TextFormField);
+    await tester.enterText(fields.first, 'admin@example.org');
+    await tester.enterText(fields.last, 'fixture-password');
+    final submit = find.text('Sign In as Admin');
+    await tester.tap(submit);
+    await tester.tap(submit);
+    await tester.pump();
+
+    expect(auth.signInAttempts, 1);
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    final loadingButton = find.ancestor(
+      of: find.text('Signing in…'),
+      matching: find.byWidgetPredicate((widget) => widget is FilledButton),
+    );
+    expect(tester.widget<FilledButton>(loadingButton).onPressed, isNull);
+    expect(
+      tester.widgetList<TextFormField>(fields).map((field) => field.enabled),
+      everyElement(isFalse),
+    );
+
+    auth.pendingSignIn = null;
+    pending.completeError(FirebaseAuthException(code: 'invalid-credential'));
+    await tester.pumpAndSettle();
+    expect(find.text('Invalid email or password.'), findsOneWidget);
+    await tester.tap(submit);
+    await tester.pumpAndSettle();
+    expect(auth.signInAttempts, 2);
+    expect(find.text('Dashboard Overview'), findsOneWidget);
+  });
+
   testWidgets('mobile drawer, search, previous pagination and query error', (
     tester,
   ) async {
-    await _mount(tester, _FakeAuth(user: _admin), width: 390);
+    var requests = 0;
+    await _mount(
+      tester,
+      _FakeAuth(user: _admin),
+      width: 390,
+      loadHouseholds: () {
+        if (++requests == 1) throw StateError('test error');
+        return (rows: [], next: null);
+      },
+    );
     expect(find.text('Dashboard Overview'), findsOneWidget);
     expect(find.text('No expenses recorded'), findsOneWidget);
     Future<void> open(String label) async {
@@ -172,7 +225,10 @@ void main() {
     expect(find.text('Ben Example'), findsOneWidget);
     await open('Groups');
     expect(find.text('Failed to Load Households'), findsOneWidget);
-    expect(find.text('Try Again'), findsOneWidget);
+    await tester.tap(find.text('Try Again'));
+    await tester.pumpAndSettle();
+    expect(requests, 2);
+    expect(find.text('No households found'), findsOneWidget);
   });
 
   testWidgets(
